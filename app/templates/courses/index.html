@@ -1,0 +1,65 @@
+{% extends "layout.html" %}
+{% block title %}Courses &middot; ECU SIS{% endblock %}
+{% block content %}
+
+{% if role == 'instructor' %}
+<h1 class="h4 mb-3">My sections</h1>
+{% if sections %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Course</th><th>Section</th><th>Semester</th><th>Time</th><th>Room</th><th>Enrolled</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in sections %}
+        <tr>
+          <td>{{ s.course_code }} &middot; {{ s.course_name }}</td>
+          <td>{{ s.section_number }}</td>
+          <td>{{ s.semester_name }} {{ s.academic_year }}</td>
+          <td>{{ s.day_of_week }} {{ s.start_time }}-{{ s.end_time }}</td>
+          <td>{{ s.room }}</td>
+          <td>{{ s.enrolled }} / {{ s.capacity }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-dark"
+               href="{{ url_for('grades.section', section_id=s.section_id) }}">Grades</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">You are not assigned to any section.</p>
+{% endif %}
+
+{% else %}
+<h1 class="h4 mb-3">Course catalog</h1>
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Code</th><th>Course</th><th>Credits</th><th>Department</th><th>Sections</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for c in courses %}
+        <tr>
+          <td>{{ c.course_code }}</td>
+          <td>{{ c.course_name }}</td>
+          <td>{{ c.credit_hours }}</td>
+          <td>{{ c.department }}</td>
+          <td>{{ c.section_count }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-dark"
+               href="{{ url_for('courses.detail', course_id=c.course_id) }}">Sections</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+{% endblock %}

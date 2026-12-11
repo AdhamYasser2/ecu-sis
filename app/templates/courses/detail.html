@@ -1,0 +1,60 @@
+{% extends "layout.html" %}
+{% block title %}{{ course.course_code }} &middot; ECU SIS{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-0">{{ course.course_code }} &middot; {{ course.course_name }}</h1>
+    <p class="text-muted small mb-0">
+      {{ course.credit_hours }} credits &middot; {{ course.department }}
+    </p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('courses.index') }}">Back</a>
+</div>
+
+{% if prerequisites %}
+<div class="alert alert-secondary py-2 small mb-3">
+  Prerequisites:
+  {% for p in prerequisites %}{{ p.course_code }} {{ p.course_name }}{% if not loop.last %}, {% endif %}{% endfor %}
+</div>
+{% endif %}
+
+<h2 class="h6 text-muted mb-2">Sections &middot; {{ semester.semester_name }} {{ semester.academic_year }}</h2>
+
+{% if sections %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table align-middle mb-0">
+      <thead>
+        <tr><th>Sec</th><th>Instructor</th><th>Time</th><th>Room</th><th>Seats</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in sections %}
+        <tr>
+          <td>{{ s.section_number }}</td>
+          <td>{{ s.instructor_name or '-' }}</td>
+          <td>{{ s.day_of_week }} {{ s.start_time }}-{{ s.end_time }}</td>
+          <td>{{ s.room }}</td>
+          <td>{{ s.enrolled }} / {{ s.capacity }}</td>
+          <td class="text-end">
+            {% if role == 'student' %}
+              {% if s.mine %}
+                <span class="badge text-bg-success">Registered</span>
+              {% elif s.enrolled >= s.capacity %}
+                <span class="badge text-bg-secondary">Full</span>
+              {% else %}
+                <form method="post" action="{{ url_for('courses.register', section_id=s.section_id) }}">
+                  <button class="btn btn-sm btn-dark" type="submit">Register</button>
+                </form>
+              {% endif %}
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">No sections are offered this semester.</p>
+{% endif %}
+{% endblock %}
