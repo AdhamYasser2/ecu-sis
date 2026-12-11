@@ -40,7 +40,10 @@ class Config:
     LOGIN_MAX_FAILED_ATTEMPTS = int(os.environ.get("LOGIN_MAX_FAILED_ATTEMPTS", "5"))
     LOGIN_LOCKOUT_MINUTES = int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "15"))
 
-    # Cookie flags. Module 1 adds the session lifetime it reads from system_setting.
+    # Cookie flags. The live idle period is the session_timeout_minutes row in
+    # system_setting (FR-AUTH-05); this value is the fallback for a database
+    # that has no such row, and the lifetime Flask itself stamps on the cookie.
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
-    PERMANENT_SESSION_LIFETIME = timedelta(minutes=30)
+    SESSION_TIMEOUT_MINUTES = int(os.environ.get("SESSION_TIMEOUT_MINUTES", "30"))
+    PERMANENT_SESSION_LIFETIME = timedelta(minutes=SESSION_TIMEOUT_MINUTES)

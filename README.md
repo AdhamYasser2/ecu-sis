@@ -13,6 +13,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 - Five failed attempts in a row lock the account for fifteen minutes. The counter and the lock are the `failed_attempts` and `locked_until` columns; a locked account is refused even with the right password, and a successful sign-in clears both. The two numbers are `LOGIN_MAX_FAILED_ATTEMPTS` and `LOGIN_LOCKOUT_MINUTES` in `config.py`.
 - After signing in, the role decides where the user lands: a student on their profile, an instructor on their sections, an admin on the dashboard.
 - The session holds the user id, the role and the display name; signing out clears all of it.
+- A session that sits idle for longer than the `session_timeout_minutes` setting (30 minutes in the seed) is signed out on the next request, and the page the user was opening is remembered so the next sign-in lands there instead of the home page.
 - Every page sits behind one guard (`login_required`) and, where the role matters, a second one (`role_required`). A student who types an admin address gets the 403 page rather than the admin screen.
 - The navigation is built from the role, so a student never sees a link they cannot use.
 
@@ -37,7 +38,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 - A score can be saved as a draft or published. A draft is visible to the instructor and the admin; a student's grades page reads published grades only.
 - The letter grade is not hardcoded. It is looked up in `grading_scale`, the table that maps a score band to a letter and to the grade points the GPA uses.
 - A student's page lists every published grade with credit hours, letter and points, and computes the credit-weighted GPA from them.
-- Every save records who changed the grade (`last_updated_by`) and when (`updated_at`). Changing a grade that is already published also writes an `activity_log` row holding the old value, the new value and the user, so a correction can be explained to the student afterwards.
+- Every save records who changed the grade (`last_updated_by`) and when (`updated_at`). Changing a grade that is already published also writes an `activity_log` row holding the old value, the new value and the user, so a correction can be explained to the student afterwards. Publishing a draft writes a `PUBLISH` row in the same table, so the moment a grade became visible is in the audit trail too. Taking a published grade back to draft is an admin action only; an instructor who tries it is told the student has already seen the grade, and the admin who does it is told the same thing with the date it was published.
 - An admin sees every grade in the system, drafts included.
 
 ### Finance

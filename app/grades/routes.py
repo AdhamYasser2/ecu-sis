@@ -69,29 +69,53 @@ def _score(value):
     return "-" if value is None else "%.2f" % float(value)
 
 
-def _log_correction(existing, value, letter, status):
-    """FR-GRD-04: a grade the student has already seen must stay explainable.
+def _snapshot(row):
+    """One grade as the activity log should read it: 'Published: 85.00 (A-)'."""
+    if row is None:
+        return None
+    return "%s: %s (%s)" % (
+        row["status"], _score(row["grade_value"]), row["letter_grade"] or "-"
+    )
 
-    Only a published grade is logged. Editing a draft corrects nothing the
-    student has seen, and the draft is invisible to them anyway.
-    """
-    if existing["status"] != "Published":
-        return
-    unchanged = (
+
+def _same_score(existing, value, letter):
+    return (
         existing["grade_value"] is not None
         and float(existing["grade_value"]) == value
         and existing["letter_grade"] == letter
-        and status == "Published"
     )
-    if unchanged:
+
+
+def _when(moment):
+    """A publication time the way a person reads it."""
+    return moment.strftime("%d %b %Y at %H:%M") if moment else "an earlier date"
+
+
+def _log_published_change(existing, value, letter, status, record_id):
+    """Every change a student can see leaves a row in the activity log.
+
+    A draft that becomes published writes a PUBLISH row (FR-GRD-03, and the
+    action list in the schema's comment on activity_log). A change to a grade
+    that was already published writes an UPDATE row with the old value, the
+    new value and the user, so a correction can be explained later (FR-GRD-04).
+    """
+    old_status = existing["status"] if existing else None
+
+    if old_status == "Published":
+        if status == "Published" and _same_score(existing, value, letter):
+            return
+        action = "UPDATE"
+    elif status == "Published" and old_status in (None, "Draft"):
+        action = "PUBLISH"
+    else:
         return
+
     log_activity(
-        "UPDATE",
+        action,
         "grade",
-        existing["grade_id"],
-        old_value="Published: %s (%s)" % (_score(existing["grade_value"]),
-                                          existing["letter_grade"]),
-        new_value="%s: %s (%s)" % (status, _score(value), letter),
+        record_id,
+        old_value=_snapshot(existing),
+        new_value=_snapshot({"status": status, "grade_value": value, "letter_grade": letter}),
         user_id=session.get("user_id"),
     )
 
@@ -195,10 +219,30 @@ def section(section_id):
         status = "Published" if publish else "Draft"
 
         existing = query_one(
-            "SELECT grade_id, grade_value, letter_grade, status FROM grade "
-            "WHERE registration_id = %s",
+            "SELECT grade_id, grade_value, letter_grade, status, published_at "
+            "FROM grade WHERE registration_id = %s",
             (registration_id,),
         )
+
+        # FR-GRD-03: taking a published grade back is an admin action, and the
+        # admin is told the student has already seen it.
+        reversing = bool(
+            existing and existing["status"] == "Published" and status == "Draft"
+        )
+        if reversing:
+            if role != "admin":
+                flash(
+                    "That grade is already published and the student has seen it. "
+                    "Only an admin can take it back to draft.",
+                    "danger",
+                )
+                return redirect(url_for("grades.section", section_id=section_id))
+            flash(
+                "Grade returned to draft. The student has already seen the "
+                "published grade, published on %s." % _when(existing["published_at"]),
+                "warning",
+            )
+
         if existing:
             execute(
                 "UPDATE grade SET grade_value = %s, letter_grade = %s, status = %s, "
@@ -208,20 +252,22 @@ def section(section_id):
                 (value, letter, status, status, session.get("user_id"),
                  existing["grade_id"]),
             )
-            _log_correction(existing, value, letter, status)
+            _log_published_change(existing, value, letter, status, existing["grade_id"])
         else:
-            execute(
+            grade_id = execute(
                 "INSERT INTO grade (registration_id, grade_value, letter_grade, status, "
                 "published_at, last_updated_by) "
                 "VALUES (%s, %s, %s, %s, "
                 "CASE WHEN %s = 'Published' THEN NOW() ELSE NULL END, %s)",
                 (registration_id, value, letter, status, status, session.get("user_id")),
             )
+            _log_published_change(None, value, letter, status, grade_id)
 
-        flash(
-            "Grade published." if publish else "Grade saved as a draft.",
-            "success",
-        )
+        if not reversing:
+            flash(
+                "Grade published." if publish else "Grade saved as a draft.",
+                "success",
+            )
         return redirect(url_for("grades.section", section_id=section_id))
 
     students = query_all(

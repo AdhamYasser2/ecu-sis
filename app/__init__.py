@@ -23,6 +23,7 @@ def create_app(config_object=Config):
     app.config.from_object(config_object)
 
     db.init_app(app)
+    security.init_app(app)
 
     for blueprint in BLUEPRINTS:
         app.register_blueprint(blueprint)
