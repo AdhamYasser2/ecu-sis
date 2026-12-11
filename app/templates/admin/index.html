@@ -1,0 +1,111 @@
+{% extends "layout.html" %}
+{% block title %}Dashboard &middot; ECU SIS{% endblock %}
+{% block content %}
+<h1 class="h4 mb-3">Dashboard</h1>
+
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Students</div>
+      <div class="h3 mb-0">{{ counts.students }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Instructors</div>
+      <div class="h3 mb-0">{{ counts.instructors }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Courses</div>
+      <div class="h3 mb-0">{{ counts.courses }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Sections</div>
+      <div class="h3 mb-0">{{ counts.sections }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Registrations</div>
+      <div class="h3 mb-0">{{ counts.registrations }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Grades published</div>
+      <div class="h3 mb-0">{{ counts.published }}</div>
+      <div class="small text-muted">{{ counts.drafts }} still drafts</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Billed</div>
+      <div class="h5 mb-0">{{ '%.2f'|format(money.billed) }}</div>
+    </div></div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card shadow-sm h-100"><div class="card-body">
+      <div class="text-muted small">Outstanding</div>
+      <div class="h5 mb-0 text-danger">{{ '%.2f'|format(money.outstanding) }}</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted mb-3">Latest registrations</h2>
+        {% if recent %}
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Student</th><th>Course</th><th>Date</th></tr></thead>
+          <tbody>
+            {% for r in recent %}
+            <tr>
+              <td>{{ r.full_name }}</td>
+              <td>{{ r.course_code }}</td>
+              <td>{{ r.registration_date }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted mb-0">No registrations yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted mb-3">Biggest outstanding balances</h2>
+        {% if unpaid %}
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Student</th><th>Remaining</th><th>Due</th><th></th></tr></thead>
+          <tbody>
+            {% for i in unpaid %}
+            <tr>
+              <td>{{ i.full_name }}</td>
+              <td>{{ '%.2f'|format(i.remaining_balance) }}</td>
+              <td>{{ i.due_date }}</td>
+              <td class="text-end">
+                <a class="btn btn-sm btn-outline-dark"
+                   href="{{ url_for('finance.invoice', invoice_id=i.invoice_id) }}">Open</a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        {% else %}
+        <p class="text-muted mb-0">Every invoice is settled.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
