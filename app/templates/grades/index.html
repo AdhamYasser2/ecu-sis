@@ -1,0 +1,104 @@
+{% extends "layout.html" %}
+{% block title %}Grades &middot; ECU SIS{% endblock %}
+{% block content %}
+
+{% if role == 'student' %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h4 mb-0">My grades</h1>
+  {% if gpa is not none %}
+  <span class="badge text-bg-dark fs-6">GPA {{ gpa }}</span>
+  {% endif %}
+</div>
+{% if rows %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Semester</th><th>Code</th><th>Course</th><th>Credits</th><th>Grade</th><th>Letter</th><th>Points</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.semester_name }} {{ r.academic_year }}</td>
+          <td>{{ r.course_code }}</td>
+          <td>{{ r.course_name }}</td>
+          <td>{{ r.credit_hours }}</td>
+          <td>{{ r.grade_value }}</td>
+          <td>{{ r.letter_grade or '-' }}</td>
+          <td>{{ r.grade_points if r.grade_points is not none else '-' }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+<p class="small text-muted mt-2 mb-0">Only published grades appear here.</p>
+{% else %}
+<p class="text-muted">No published grades yet.</p>
+{% endif %}
+
+{% elif role == 'instructor' %}
+<h1 class="h4 mb-3">Grade entry</h1>
+{% if sections %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Course</th><th>Section</th><th>Semester</th><th>Time</th><th>Room</th><th>Students</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for s in sections %}
+        <tr>
+          <td>{{ s.course_code }} &middot; {{ s.course_name }}</td>
+          <td>{{ s.section_number }}</td>
+          <td>{{ s.semester_name }} {{ s.academic_year }}</td>
+          <td>{{ s.day_of_week }} {{ s.start_time }}</td>
+          <td>{{ s.room }}</td>
+          <td>{{ s.student_count }}</td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-dark"
+               href="{{ url_for('grades.section', section_id=s.section_id) }}">Open</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">You are not assigned to any section.</p>
+{% endif %}
+
+{% else %}
+<h1 class="h4 mb-3">All grades</h1>
+{% if rows %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr><th>Student</th><th>ID</th><th>Code</th><th>Course</th><th>Grade</th><th>Letter</th><th>Status</th></tr>
+      </thead>
+      <tbody>
+        {% for r in rows %}
+        <tr>
+          <td>{{ r.full_name }}</td>
+          <td>{{ r.student_id }}</td>
+          <td>{{ r.course_code }}</td>
+          <td>{{ r.course_name }}</td>
+          <td>{{ r.grade_value }}</td>
+          <td>{{ r.letter_grade or '-' }}</td>
+          <td>
+            <span class="badge {{ 'text-bg-success' if r.status == 'Published' else 'text-bg-secondary' }}">{{ r.status }}</span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">No grades recorded yet.</p>
+{% endif %}
+{% endif %}
+
+{% endblock %}
