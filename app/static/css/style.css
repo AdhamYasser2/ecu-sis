@@ -1,0 +1,19 @@
+/* Small overrides on top of Bootstrap. Keep this file short. */
+body {
+  min-height: 100vh;
+}
+
+.card {
+  border: 0;
+}
+
+.table thead th {
+  font-weight: 600;
+  font-size: 0.875rem;
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.badge {
+  font-weight: 500;
+}

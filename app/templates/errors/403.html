@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}403 &middot; ECU SIS{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <p class="display-6 mb-2">403</p>
+  <p class="text-muted">You are signed in, but this page is not for your role.</p>
+  <a class="btn btn-dark btn-sm" href="{{ url_for('home') }}">Back to the start</a>
+</div>
+{% endblock %}

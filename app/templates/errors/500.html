@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block title %}500 &middot; ECU SIS{% endblock %}
+{% block content %}
+<div class="text-center py-5">
+  <p class="display-6 mb-2">500</p>
+  <p class="text-muted">Something broke on our side. The terminal shows the traceback.</p>
+  <a class="btn btn-dark btn-sm" href="{{ url_for('home') }}">Back to the start</a>
+</div>
+{% endblock %}
