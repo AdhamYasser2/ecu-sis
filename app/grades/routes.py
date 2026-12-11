@@ -6,6 +6,7 @@ sees every grade.
 """
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
+from app.activity import log_activity
 from app.db import execute, query_all, query_one
 from app.grades import bp
 from app.security import login_required
@@ -61,6 +62,38 @@ def _gpa(rows):
         credits += hours
         points += float(row["grade_points"]) * hours
     return round(points / credits, 2) if credits else None
+
+
+def _score(value):
+    """Print a score the way the audit row should read it."""
+    return "-" if value is None else "%.2f" % float(value)
+
+
+def _log_correction(existing, value, letter, status):
+    """FR-GRD-04: a grade the student has already seen must stay explainable.
+
+    Only a published grade is logged. Editing a draft corrects nothing the
+    student has seen, and the draft is invisible to them anyway.
+    """
+    if existing["status"] != "Published":
+        return
+    unchanged = (
+        existing["grade_value"] is not None
+        and float(existing["grade_value"]) == value
+        and existing["letter_grade"] == letter
+        and status == "Published"
+    )
+    if unchanged:
+        return
+    log_activity(
+        "UPDATE",
+        "grade",
+        existing["grade_id"],
+        old_value="Published: %s (%s)" % (_score(existing["grade_value"]),
+                                          existing["letter_grade"]),
+        new_value="%s: %s (%s)" % (status, _score(value), letter),
+        user_id=session.get("user_id"),
+    )
 
 
 @bp.route("/")
@@ -162,22 +195,27 @@ def section(section_id):
         status = "Published" if publish else "Draft"
 
         existing = query_one(
-            "SELECT grade_id FROM grade WHERE registration_id = %s", (registration_id,)
+            "SELECT grade_id, grade_value, letter_grade, status FROM grade "
+            "WHERE registration_id = %s",
+            (registration_id,),
         )
         if existing:
             execute(
                 "UPDATE grade SET grade_value = %s, letter_grade = %s, status = %s, "
-                "published_at = CASE WHEN %s = 'Published' THEN NOW() ELSE published_at END, "
+                "published_at = CASE WHEN %s = 'Published' AND published_at IS NULL "
+                "                    THEN NOW() ELSE published_at END, "
                 "last_updated_by = %s WHERE grade_id = %s",
-                (value, letter, status, status, instructor_id, existing["grade_id"]),
+                (value, letter, status, status, session.get("user_id"),
+                 existing["grade_id"]),
             )
+            _log_correction(existing, value, letter, status)
         else:
             execute(
                 "INSERT INTO grade (registration_id, grade_value, letter_grade, status, "
                 "published_at, last_updated_by) "
                 "VALUES (%s, %s, %s, %s, "
                 "CASE WHEN %s = 'Published' THEN NOW() ELSE NULL END, %s)",
-                (registration_id, value, letter, status, status, instructor_id),
+                (registration_id, value, letter, status, status, session.get("user_id")),
             )
 
         flash(

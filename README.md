@@ -10,6 +10,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 
 - One login form for all three roles, using the university email address and a password.
 - Passwords are stored as PBKDF2-SHA256 hashes and checked with werkzeug's `check_password_hash`, so no plain password is ever stored or compared.
+- Five failed attempts in a row lock the account for fifteen minutes. The counter and the lock are the `failed_attempts` and `locked_until` columns; a locked account is refused even with the right password, and a successful sign-in clears both. The two numbers are `LOGIN_MAX_FAILED_ATTEMPTS` and `LOGIN_LOCKOUT_MINUTES` in `config.py`.
 - After signing in, the role decides where the user lands: a student on their profile, an instructor on their sections, an admin on the dashboard.
 - The session holds the user id, the role and the display name; signing out clears all of it.
 - Every page sits behind one guard (`login_required`) and, where the role matters, a second one (`role_required`). A student who types an admin address gets the 403 page rather than the admin screen.
@@ -26,7 +27,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 
 - The catalog lists the courses of the current semester with code, name, credit hours and department.
 - Opening a course shows its prerequisites and every section on offer, with instructor, day, start and end time, room, capacity, and the seats already taken.
-- A student registers for a section from the course page. The route refuses a section the student already holds, and refuses a section that has reached its capacity.
+- A student registers for a section from the course page. Five rules are checked in a fixed order and the first one that fails is the sentence the student reads: the registration period is open, every prerequisite carries a published passing grade, the credit hours stay within `max_credit_hours`, the new section does not clash with one already registered, and the section still has a free seat.
 - A registration carries a status of Registered or Dropped, so dropping and registering again works on the same row rather than creating a second one.
 - Instructors see the sections they teach; an admin sees the whole catalog.
 
@@ -36,7 +37,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 - A score can be saved as a draft or published. A draft is visible to the instructor and the admin; a student's grades page reads published grades only.
 - The letter grade is not hardcoded. It is looked up in `grading_scale`, the table that maps a score band to a letter and to the grade points the GPA uses.
 - A student's page lists every published grade with credit hours, letter and points, and computes the credit-weighted GPA from them.
-- Every save records who changed the grade (`last_updated_by`) and when (`updated_at`), so a correction stays attributable.
+- Every save records who changed the grade (`last_updated_by`) and when (`updated_at`). Changing a grade that is already published also writes an `activity_log` row holding the old value, the new value and the user, so a correction can be explained to the student afterwards.
 - An admin sees every grade in the system, drafts included.
 
 ### Finance
@@ -57,7 +58,7 @@ A web-based student information system for the Egyptian Chinese University, buil
 
 ### Registering for a section
 
-The route runs for a student only and resolves the student id from the session rather than from the form, so one student cannot register another. It reads the section together with its course and capacity, then applies two rules before writing anything: a registration row for that student and section must not already exist, and the number of registrations for the section must be below its capacity. The first rule is also enforced by the database, because `registration` has a unique key on `(student_id, section_id)`, so a duplicate cannot be written even if two requests arrive together. Only then is the row inserted, with status Registered and today's date.
+The route runs for a student only and resolves the student id from the session rather than from the form, so one student cannot register another. The rules live in `app/courses/services.py` and run inside one transaction, in the order the SRS fixes, stopping at the first failure: the section row is locked with `SELECT ... FOR UPDATE`, the registration period must be open and the clock inside its window, every prerequisite must carry a published passing grade from `grading_scale`, the semester's registered credit hours plus this course must stay within `registration_period.max_credit_hours`, the new section must not overlap a section the student already holds on the same day, and the section must still have a free seat, counted from rows whose status is Registered. Because the lock is held until the commit, two students asking for the last seat are served one after the other and the second is told the section is full, instead of both being written. Registering again for a section that was dropped flips the existing row back to Registered rather than inserting a second one, and the unique key on `(student_id, section_id)` keeps that row impossible to duplicate.
 
 ### From draft to published
 
@@ -77,6 +78,7 @@ The system follows MVC, and the mapping to files is direct:
 | --- | --- |
 | Model | the 16 tables in `database/schema.sql` |
 | Controller | the `routes.py` of each blueprint: `auth`, `students`, `courses`, `grades`, `finance`, `admin` |
+| Service | `app/courses/services.py`: the registration rules that have to run in one transaction |
 | View | the Jinja2 templates under `app/templates/`, one folder per module, sharing `layout.html` |
 
 One blueprint per module means a module can be read, changed or removed without opening another module's folder, and each blueprint has its own URL prefix (`/auth`, `/students`, `/courses`, `/grades`, `/finance`, `/admin`).
@@ -172,7 +174,7 @@ ecu-sis/
 │   ├── security.py        who is logged in, login_required, role_required
 │   ├── auth/              login, logout, the landing page per role
 │   ├── students/          student list, profile and academic record
-│   ├── courses/           catalog, course detail, registration
+│   ├── courses/           catalog, course detail, registration; services.py holds the five checks
 │   ├── grades/            grade entry, draft and publish, student grades and GPA
 │   ├── finance/           invoices, payments, receipt references
 │   ├── admin/             dashboard

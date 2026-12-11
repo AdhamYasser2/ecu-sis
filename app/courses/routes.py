@@ -6,7 +6,8 @@ An instructor sees the sections they teach. An admin sees the whole catalog.
 from flask import abort, flash, redirect, render_template, request, session, url_for
 
 from app.courses import bp
-from app.db import execute, query_all, query_one
+from app.courses.services import RegistrationRefused, register_student
+from app.db import query_all, query_one
 from app.security import login_required
 
 
@@ -127,6 +128,7 @@ def detail(course_id):
 @bp.route("/register/<int:section_id>", methods=["POST"])
 @login_required
 def register(section_id):
+    """Take a seat, or say which of the five rules refused it (FR-REG-02)."""
     if session.get("role") != "student":
         abort(403)
 
@@ -136,34 +138,16 @@ def register(section_id):
         return redirect(url_for("courses.index"))
 
     section = query_one(
-        "SELECT sec.section_id, sec.course_id, sec.capacity, c.course_code "
-        "FROM section sec JOIN course c ON c.course_id = sec.course_id "
-        "WHERE sec.section_id = %s",
-        (section_id,),
+        "SELECT course_id FROM section WHERE section_id = %s", (section_id,)
     )
     if section is None:
         abort(404)
 
-    already = query_one(
-        "SELECT registration_id FROM registration "
-        "WHERE student_id = %s AND section_id = %s",
-        (student_id, section_id),
-    )
-    if already:
-        flash("You are already registered in that section.", "info")
-        return redirect(url_for("courses.detail", course_id=section["course_id"]))
+    try:
+        registered = register_student(student_id, section_id)
+    except RegistrationRefused as refusal:
+        flash(str(refusal), "danger")
+    else:
+        flash("You are registered in %s." % registered["course_code"], "success")
 
-    enrolled = query_one(
-        "SELECT COUNT(*) AS n FROM registration WHERE section_id = %s", (section_id,)
-    )["n"]
-    if enrolled >= section["capacity"]:
-        flash("That section is full.", "danger")
-        return redirect(url_for("courses.detail", course_id=section["course_id"]))
-
-    execute(
-        "INSERT INTO registration (student_id, section_id, registration_date, status) "
-        "VALUES (%s, %s, CURDATE(), 'Registered')",
-        (student_id, section_id),
-    )
-    flash("You are registered in %s." % section["course_code"], "success")
     return redirect(url_for("courses.detail", course_id=section["course_id"]))

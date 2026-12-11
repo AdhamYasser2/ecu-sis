@@ -34,6 +34,12 @@ class Config:
     DB_PASSWORD = os.environ.get("DB_PASSWORD", "")
     DB_NAME = os.environ.get("DB_NAME", "sis")
 
+    # Lockout after repeated failed logins (FR-AUTH-03). The SRS fixes the rule
+    # and leaves the numbers to the faculty, so they are read from the
+    # environment with a default instead of being buried in the login code.
+    LOGIN_MAX_FAILED_ATTEMPTS = int(os.environ.get("LOGIN_MAX_FAILED_ATTEMPTS", "5"))
+    LOGIN_LOCKOUT_MINUTES = int(os.environ.get("LOGIN_LOCKOUT_MINUTES", "15"))
+
     # Cookie flags. Module 1 adds the session lifetime it reads from system_setting.
     SESSION_COOKIE_HTTPONLY = True
     SESSION_COOKIE_SAMESITE = "Lax"
