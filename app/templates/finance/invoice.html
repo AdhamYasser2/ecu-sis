@@ -1,0 +1,76 @@
+{% extends "layout.html" %}
+{% block title %}Invoice {{ invoice.invoice_id }} &middot; ECU SIS{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <div>
+    <h1 class="h4 mb-0">Invoice #{{ invoice.invoice_id }}</h1>
+    <p class="text-muted small mb-0">
+      {{ invoice.full_name }} &middot; {{ invoice.semester_name }} {{ invoice.academic_year }}
+    </p>
+  </div>
+  <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('finance.index') }}">Back</a>
+</div>
+
+<div class="row g-3">
+  <div class="col-lg-5">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <dl class="row mb-0 small">
+          <dt class="col-6">Total</dt><dd class="col-6">{{ '%.2f'|format(invoice.total_amount) }}</dd>
+          <dt class="col-6">Remaining</dt><dd class="col-6">{{ '%.2f'|format(invoice.remaining_balance) }}</dd>
+          <dt class="col-6">Due date</dt><dd class="col-6">{{ invoice.due_date }}</dd>
+          <dt class="col-6">Status</dt>
+          <dd class="col-6">
+            <span class="badge
+              {% if invoice.status == 'Paid' %}text-bg-success
+              {% elif invoice.status == 'Partial' %}text-bg-warning
+              {% else %}text-bg-secondary{% endif %}">{{ invoice.status }}</span>
+          </dd>
+        </dl>
+
+        {% if role == 'admin' and invoice.remaining_balance > 0 %}
+        <hr>
+        <form method="post" action="{{ url_for('finance.invoice', invoice_id=invoice.invoice_id) }}">
+          <label class="form-label small" for="amount">Record a payment</label>
+          <div class="input-group mb-2">
+            <input class="form-control" id="amount" name="amount" type="number"
+                   min="0.01" step="0.01" placeholder="0.00" required>
+            <select class="form-select" name="payment_method" style="max-width: 11rem;">
+              {% for m in methods %}<option value="{{ m }}">{{ m }}</option>{% endfor %}
+            </select>
+          </div>
+          <button class="btn btn-dark w-100" type="submit">Record payment</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div class="col-lg-7">
+    <div class="card shadow-sm h-100">
+      <div class="card-body">
+        <h2 class="h6 text-muted mb-3">Payments</h2>
+        {% if payments %}
+        <div class="table-responsive">
+          <table class="table table-sm align-middle mb-0">
+            <thead><tr><th>Date</th><th>Amount</th><th>Method</th><th>Reference</th></tr></thead>
+            <tbody>
+              {% for p in payments %}
+              <tr>
+                <td>{{ p.payment_date }}</td>
+                <td>{{ '%.2f'|format(p.amount) }}</td>
+                <td>{{ p.payment_method }}</td>
+                <td><code>{{ p.reference_no }}</code></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">No payments recorded yet.</p>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

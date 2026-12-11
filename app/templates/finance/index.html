@@ -1,0 +1,63 @@
+{% extends "layout.html" %}
+{% block title %}Fees &middot; ECU SIS{% endblock %}
+{% block content %}
+
+{% if role == 'admin' %}
+<h1 class="h4 mb-3">Finance</h1>
+<div class="row g-3 mb-3">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm"><div class="card-body">
+      <div class="text-muted small">Billed</div>
+      <div class="h5 mb-0">{{ '%.2f'|format(totals.billed) }}</div>
+    </div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm"><div class="card-body">
+      <div class="text-muted small">Outstanding</div>
+      <div class="h5 mb-0">{{ '%.2f'|format(totals.outstanding) }}</div>
+    </div></div>
+  </div>
+</div>
+{% else %}
+<h1 class="h4 mb-3">My fees</h1>
+{% endif %}
+
+{% if invoices %}
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          {% if role == 'admin' %}<th>Student</th>{% endif %}
+          <th>Semester</th><th>Total</th><th>Remaining</th><th>Due</th><th>Status</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for i in invoices %}
+        <tr>
+          {% if role == 'admin' %}<td>{{ i.full_name }} <span class="text-muted small">#{{ i.student_id }}</span></td>{% endif %}
+          <td>{{ i.semester_name }} {{ i.academic_year }}</td>
+          <td>{{ '%.2f'|format(i.total_amount) }}</td>
+          <td>{{ '%.2f'|format(i.remaining_balance) }}</td>
+          <td>{{ i.due_date }}</td>
+          <td>
+            <span class="badge
+              {% if i.status == 'Paid' %}text-bg-success
+              {% elif i.status == 'Partial' %}text-bg-warning
+              {% else %}text-bg-secondary{% endif %}">{{ i.status }}</span>
+          </td>
+          <td class="text-end">
+            <a class="btn btn-sm btn-outline-dark"
+               href="{{ url_for('finance.invoice', invoice_id=i.invoice_id) }}">Open</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% else %}
+<p class="text-muted">No invoices yet.</p>
+{% endif %}
+
+{% endblock %}
